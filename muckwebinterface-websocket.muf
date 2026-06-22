@@ -35,7 +35,7 @@ Properties on program:
     @player/<some sort of reference>:<program> - Programs to receive wsConnect/wsDisconnect events based on player connection/disconnects
     disabled:If Y the system will prevent any connections
 )
-$def _version "1.2.2"
+$def _version "1.2.4"
  
 $include $lib/kta/strings
 $include $lib/kta/misc
@@ -965,7 +965,7 @@ svar debugLevel (Loaded from disk on initialization but otherwise in memory to s
     serverProcess @ "registerClientPID" { pid descr }list event_send (So daemon can handle disconnects)
     depth popn
     begin keepGoing @ descr descr? AND while
-        background event_wait (debug_line) event ! eventArguments !
+        background { "HTTP.*" }list event_waitfor (debug_line) event ! eventArguments !
         event @ case
             "HTTP.disconnect." instring when
                 _startLogDebug
