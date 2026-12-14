@@ -1,12 +1,12 @@
 import {resolve} from 'path';
-import {defineConfig} from 'vite';
-import dts from 'vite-plugin-dts';
+import {defineConfig} from 'vitest/config';
+import dts from 'unplugin-dts/vite';
 // https://vitejs.dev/guide/build.html#library-mode
 
 export default defineConfig({
     build: {
         lib: {
-            entry: resolve(__dirname, 'src/index.ts'),
+            entry: resolve(import.meta.dirname, 'src/index.ts'),
             name: 'muckwebinterface-websocket',
             fileName: 'muckwebinterface-websocket',
         },
@@ -26,9 +26,9 @@ export default defineConfig({
             }
         }
     },
-    plugins: [dts({ rollupTypes: true })],
+    plugins: [dts({ bundleTypes: true })],
     test: {
-        include: [resolve(__dirname, 'test/*.ts')]
+        include: [resolve(import.meta.dirname, 'test/*.ts')]
     },
     server: {
         port: 5175,
