@@ -14,6 +14,21 @@ import {
     channel
 } from "./core";
 
+export {
+    start,
+    stop,
+    setDebug,
+    onPlayerChanged,
+    onError,
+    onSystemNotification,
+    onConnectionStateChanged,
+    getPlayerDbref,
+    getPlayerName,
+    getConnectionState,
+    isPlayerSet,
+    channel
+};
+
 export default {
     start: start,
     stop: stop,
