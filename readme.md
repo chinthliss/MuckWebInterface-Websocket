@@ -17,12 +17,12 @@ Based upon previous works (LiveConnect). This variant works on top of the MuckWe
 ### Important
 Web browsers expose everything and, with very little knowledge, it's possible to change running scripts on the fly. EVERYTHING from a client should be validated and any changes to important values should be done on the muck and notified to the client.
 
-Following on from such - for the intents of this documentation the underlying software is stateless and asynchronous. This means programs need to be provide their own context and be prepared to deal with messages that may be out of that context (Edit messages in an editor when nothing is selected, combat actions taken whilst not in a fight, etc).
+Following on from such - for the intents of this documentation the underlying software is stateless and asynchronous. This means programs need to be provide their own context and be prepared to deal with messages that may be out of that context, e.g. Edit messages in an editor when nothing is selected, combat actions taken whilst not in a fight, etc.
 
 ## Details
 
 ### Connection / Handshake
-* Client connects to the webpage to get a token. This request is dealt with under the webpage's regular authentication.
+* Client connects to the webpage to get a single use token. This request is dealt with under the webpage's regular authentication.
 * The website forwards the token to the muck where it's stored in a temporary buffer. The token contains the account / character details.
 * The websocket to the muck is opened.
 * The muck sends the word 'welcome'.

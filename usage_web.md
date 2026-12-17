@@ -5,7 +5,7 @@ import MwiWebsocketLibrary from 'muckwebinterface-websocket'
 window.mwiWebsocket = MwiWebsocketLibrary; 
 ```
 
-The underlying code will handle the actual connection, but it doesn't connect by default and can be launched with:
+The underlying code will handle the actual connection, but it doesn't connect by default and needs to be launched with:
 
 ```
 mwiWebsocket.start();
