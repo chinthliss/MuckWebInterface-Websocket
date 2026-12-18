@@ -31,7 +31,7 @@
   "devDependencies": {
     "@microsoft/api-extractor": "^7.61.0",
     "@types/node": "^22.10.0",
-    "typescript": "^5.9.0",
+    "typescript": "^6.0.3",
     "vite": "^8.0.0",
     "unplugin-dts": "^1.1.2",
     "vitest": "^5.0.0"
