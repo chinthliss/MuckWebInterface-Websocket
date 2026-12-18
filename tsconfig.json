@@ -1,22 +1,17 @@
 {
   "compilerOptions": {
     "target": "es2022",
-    "module": "es2022",
+    "module": "esNext",
     "moduleResolution": "bundler",
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
-    // "useDefineForClassFields": true, - Default as of es2022
     "verbatimModuleSyntax": true,
     "moduleDetection": "force",
-    // "skipLibCheck": true,
     "noEmit": true,
     "esModuleInterop": true,
     "composite": true,
-    // "incremental": true, - Made redundant by composite:true
-    // Types/sourcemaps are handled by the DTS vite plugin
-    // "declaration": true,
-    // "declarationDir": "dist/types",
-    // "declarationMap": true,
-    // "sourceMap": true,
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true,
     "isolatedModules": true,
     "types": [
       "vite/client"
@@ -27,12 +22,11 @@
     "noUnusedParameters": true,
     "noUncheckedIndexedAccess": true,
     "noImplicitOverride": true,
-    // "noImplicitAny": true, - Part of strict:true
     "noFallthroughCasesInSwitch": true,
     "forceConsistentCasingInFileNames": true,
     "outDir": "dist"
   },
   "include": [
-    "src"
+    "src", "test"
   ],
 }
