@@ -1,17 +1,17 @@
 # MuckWeb Interface (MWI) - Websockets
-Typescript based library, bundled by Vite
+TypeScript based library, bundled by Vite.
 
-A framework to provide standardised, live, channel-based, bi-directional, event-driven communication between a muck and a web client.
+A framework to provide standardised, live, channel-based, bidirectional, event-driven communication between a muck and a web client.
 
-Based upon previous works (LiveConnect). This variant works on top of the MuckWebInterface and is greatly simplified from the previous one since it doesn't support a HTTP stream anymore since websockets are in common usage.
+Based upon previous works (LiveConnect). This variant works on top of the MuckWebInterface and is greatly simplified from the previous one as it doesn't support a HTTP stream anymore, since websockets are in common usage.
 
-
+Version 3 is a push to further streamline the initial connection (by moving the initial handshake into parameters), move away from using static import/exports as singletons and to remove things that could be considered side effects (e.g. using local storage).
 
 ## Overview
 * **Channel** - Everything is split into channels. The channel helps the underlying code know which programs to notify. It might be as simple as the name of the program 'hosting' a service/page though it should be noted multiple programs can listen to a channel. Some examples might be 'publicchat', 'combatsystem', 'notifications'
 * **Message** - Individual commands sent to a channel. For instance the channel 'notifications' might have the message 'newmail' to notify a player of new mail. The channel 'chat' might have the message 'message' to notify everyone on the channel of a new message. Who gets the messages is up to the program sending them.
 * **Data** - There are no restrictions on what data is. It might be a dictionary array to carry multiple items but could equally be a list array, a single integer, etc. There are two exceptions:
-  * Javascript (client side) doesn't know what a dbref is and these will become integers by default.
+  * JavaScript (client side) doesn't know what a dbref is and these will become integers by default.
   * The muck doesn't know what a boolean is and these will become integers.
 
 ### Important
@@ -24,7 +24,7 @@ Following on from such - for the intents of this documentation the underlying so
 ### Connection / Handshake
 * Client connects to the webpage to get a single use token. This request is dealt with under the webpage's regular authentication.
 * The website forwards the token to the muck where it's stored in a temporary buffer. The token contains the account / character details.
-* The websocket to the muck is opened.
+* The WebSocket to the muck is opened.
 * The muck sends the word 'welcome'.
 * The client responds with 'auth <token> <page being requested for>'.
 * The muck verifies the token and, if accepted, responds with 'accepted <descr>,<playerDbref>,<playerName>'. Player can be #-1 and playername can be blank.

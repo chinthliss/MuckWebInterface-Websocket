@@ -2,14 +2,26 @@ import type {ConnectionCoreBridge, ConnectionOptions} from "./defs";
 
 export default abstract class Connection {
 
-    constructor(_coreBridge: ConnectionCoreBridge, _options: ConnectionOptions = {}) {
+    /**
+     * The interface this connection uses to send things back to the core process
+     */
+    core: ConnectionCoreBridge;
+
+    /**
+     * The options passed in to the constructor
+     */
+    connectionOptions: ConnectionOptions;
+
+    protected constructor(coreBridge: ConnectionCoreBridge, options: ConnectionOptions = {}) {
+        this.core = coreBridge;
+        this.connectionOptions = options;
     }
 
     encodeDataForConnection(data: any): string {
         if (typeof data === 'undefined') return '';
 
         let json: string = JSON.stringify(data);
-        // Attempt to try to replace certain unicode special characters with ANSI ones.
+        // Attempt to try to replace certain Unicode special characters with ANSI ones.
         // Note that we're already JSON so any replacements must take that into account
         json = json
             .replace(/[\u2018\u2019\u201A]/g, "'") // Single-quotes
