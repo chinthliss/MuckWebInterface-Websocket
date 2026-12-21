@@ -28,7 +28,7 @@ export default class ConnectionFaker extends Connection {
             data = data ? JSON.parse(data) : {};
             //Respond to join requests as if joined
             if (message === 'joinChannels') {
-                setTimeout(() => this.core.receivedStringFromConnection('SYSjoinedChannel,' + this.encodeDataForConnection(data)));
+                setTimeout(() => this.core.receivedStringFromConnection('SYSjoinedChannel,' + Connection.encodeDataForConnection(data)));
 
             }
         }
@@ -39,7 +39,7 @@ export default class ConnectionFaker extends Connection {
             data = data ? JSON.parse(data) : {};
             //Reflect anything that has 'reflect' as the message
             if (message === 'reflect') {
-                setTimeout(() => this.core.receivedStringFromConnection('MSG' + channel + ',reflected,' + this.encodeDataForConnection(data)));
+                setTimeout(() => this.core.receivedStringFromConnection('MSG' + channel + ',reflected,' + Connection.encodeDataForConnection(data)));
             }
         }
     }

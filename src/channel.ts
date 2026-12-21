@@ -1,6 +1,5 @@
-import {sendChannelMessage} from './core';
 import ChannelInterface from "./channel-interface";
-
+import type Core from "./core";
 import type {ChannelMessageCallback, ChannelMonitorCallback} from "./defs";
 
 export default class Channel {
@@ -36,9 +35,15 @@ export default class Channel {
     private joiningMessageBuffer: [message: string, data: any][] = [];
 
     /**
+     * Reference to core so we can send back to it
+     */
+    private core: Core;
+
+    /**
      * Creates a new channel with the given name
      */
-    constructor(channelName: string) {
+    constructor(core: Core, channelName: string) {
+        this.core = core;
         if (!channelName) throw "Attempt to create channel with an empty channelName.";
         this.name = channelName;
         this.interface = new ChannelInterface(this);
@@ -77,7 +82,7 @@ export default class Channel {
                 callback(message, data, true);
             });
         }
-        sendChannelMessage(this.name, message, data);
+        this.core.sendChannelMessage(this.name, message, data);
     }
 
 

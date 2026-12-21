@@ -29,8 +29,9 @@ export default abstract class Connection {
 
     /**
      * Handle special characters the muck doesn't support.
+     * Static for testing purposes.
      */
-    encodeDataForConnection(data: any): string {
+    static encodeDataForConnection(data: any): string {
         if (typeof data === 'undefined') return '';
 
         let json: string = JSON.stringify(data);

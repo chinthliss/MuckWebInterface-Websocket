@@ -7,7 +7,7 @@ import {
     type PlayerChangedCallback,
     type SystemNotificationCallback
 } from "./defs";
-import type Connection from "./connection";
+import Connection from "./connection";
 import ConnectionFaker from "./connection-faker";
 import ConnectionWebSocket from "./connection-websocket";
 import type ChannelInterface from "./channel-interface";
@@ -316,7 +316,7 @@ export default class Core {
             return;
         }
         if (this.debug) console.log("[ >> " + channel + "." + message + "] ", data);
-        let parsedData: string = this.connection.encodeDataForConnection(data);
+        let parsedData: string = Connection.encodeDataForConnection(data);
         let parsedMessage: string = ["MSG", channel, ',', message, ',', parsedData].join('');
         this.connection.sendString(parsedMessage);
     }
@@ -327,7 +327,7 @@ export default class Core {
             return;
         }
         if (this.debug) console.log("[ >> " + message + "] ", data);
-        let parsedData: string = this.connection.encodeDataForConnection(data);
+        let parsedData: string = Connection.encodeDataForConnection(data);
         let parsedMessage: string = ["SYS", message, ',', parsedData].join('');
         this.connection.sendString(parsedMessage);
     }
@@ -372,7 +372,7 @@ export default class Core {
             if (channel) return channel.interface;
         }
         this.logDebug('New Channel - ' + channelName);
-        let newChannel: Channel = new Channel(channelName);
+        let newChannel: Channel = new Channel(this, channelName);
         this.channels[channelName] = newChannel;
         //Only send join request if we have a connection, as the connection process will also handle joins
         if (this.connectionState === ConnectionState.connected) this.sendSystemMessage('joinChannels', channelName);
