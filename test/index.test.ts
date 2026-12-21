@@ -1,8 +1,17 @@
-import { describe, expect, it } from 'vitest';
-import {helloWorld} from "../src";
+import {afterEach, describe, expect, it, vi} from "vitest";
+import websocket, {ConnectionState} from "../src";
 
-describe('helloWorld', () => {
-    it('returns a basic hello world', () => {
-        expect(helloWorld()).toBe('Hello World!');
+describe("Core Functionality", () => {
+    afterEach(() => {
+        websocket.stop();
+        vi.useRealTimers();
+    });
+
+    it("Starts successfully", () => {
+        vi.useFakeTimers();
+        websocket.start({faked: true});
+        vi.runAllTimers();
+
+        expect(websocket.getConnectionState()).toBe(ConnectionState.connected);
     });
 });
