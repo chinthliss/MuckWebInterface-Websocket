@@ -25,7 +25,7 @@ export type ConnectionOptions = {
     /* Where to request a token from, if the connection is using external authentication */
     authenticationUrl?: string,
     /* If true, a faker is used in place of the WebSocket. For debug/testing. */
-    faked?: boolean,
+    faker?: boolean,
     /* Whether the debug option starts on */
     debug?: boolean
 }

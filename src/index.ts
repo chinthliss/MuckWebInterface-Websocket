@@ -1,16 +1,4 @@
-import {
-    channel,
-    getConnectionState,
-    getPlayerDbref,
-    getPlayerName,
-    isPlayerSet,
-    onConnectionStateChanged,
-    onError,
-    onPlayerChanged,
-    onSystemNotification,
-    start,
-    stop
-} from "./core";
+import Core from "./core";
 
 import {
     type ChannelMessageCallback,
@@ -23,35 +11,27 @@ import {
     type SystemNotificationCallback
 } from "./defs";
 
-// Individual exports, in case the user wants to do it that way.
-export {
-    start,
-    stop,
-    onPlayerChanged,
-    onError,
-    onSystemNotification,
-    onConnectionStateChanged,
-    getPlayerDbref,
-    getPlayerName,
-    getConnectionState,
-    isPlayerSet,
-    channel,
-    ConnectionState
+let core: Core = new Core();
+
+/**
+ * The public interface for this library
+ */
+export default {
+    init: core.init.bind(core),
+    shutdown: core.shutdown.bind(core),
+    onPlayerChanged: core.onPlayerChanged.bind(core),
+    onError: core.onError.bind(core),
+    onSystemNotification: core.onSystemNotification.bind(core),
+    onConnectionStateChanged: core.onConnectionStateChanged.bind(core),
+    getPlayerDbref: core.getPlayerDbref.bind(core),
+    getPlayerName: core.getPlayerName.bind(core),
+    getConnectionState: core.getConnectionState.bind(core),
+    isPlayerSet: core.isPlayerSet.bind(core),
+    channel: core.channel.bind(core),
 };
 
-// The default export is a 'barrel' object.
-export default {
-    start: start,
-    stop: stop,
-    onPlayerChanged: onPlayerChanged,
-    onError: onError,
-    onSystemNotification: onSystemNotification,
-    onConnectionStateChanged: onConnectionStateChanged,
-    getPlayerDbref: getPlayerDbref,
-    getPlayerName: getPlayerName,
-    getConnectionState: getConnectionState,
-    isPlayerSet: isPlayerSet,
-    channel: channel
+export {
+    ConnectionState
 }
 
 // Type handling

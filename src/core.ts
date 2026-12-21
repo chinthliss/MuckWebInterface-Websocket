@@ -13,487 +13,484 @@ import ConnectionWebSocket from "./connection-websocket";
 import type ChannelInterface from "./channel-interface";
 import Channel from "./channel";
 
-/**
- * Message in the form MSG<Channel>,<Message>,<Data>
- */
-const msgRegExp: RegExp = /MSG(.*?),(.*?),(.*)/;
+export default class Core {
+    /**
+     * Message in the form MSG<Channel>,<Message>,<Data>
+     */
+    static msgRegExp: RegExp = /MSG(.*?),(.*?),(.*)/;
 
-/**
- * System message in the form SYS<Message>,<Data>
- */
-const sysRegExp: RegExp = /SYS(.*?),(.*)/;
+    /**
+     * System message in the form SYS<Message>,<Data>
+     */
+    static sysRegExp: RegExp = /SYS(.*?),(.*)/;
 
-/**
- * Maximum connection retry delay (in milliseconds)
- */
-const maxConnectionDelay = 30000;
-/**
- * Whether debug mode is on
- */
-let debug: boolean = false;
+    /**
+     * Maximum connection retry delay (in milliseconds)
+     */
+    static maxConnectionDelay = 30000;
 
-/**
- * Utility function to format debug lines and omit if disabled
- */
-export const logDebug = (message: string): void => {
-    if (debug) console.log("Mwi-Websocket DEBUG: " + message);
-}
+    /**
+     * Whether debug mode is on
+     */
+    debug: boolean = false;
 
-/**
- * Utility function to format errors
- */
-export const logError = (message: string): void => {
-    console.error("Mwi-Websocket ERROR: " + message);
-}
+    /**
+     * The bridge we'll pass to the connection so it can talk back to us
+     */
+    connectionBridge: ConnectionCoreBridge;
 
-//#region Connection Handling
-
-/**
- * Our presently configured connection object. Only set if active.
- */
-let connection: Connection | null = null;
-
-/**
- * Timeout mostly used to ensure we don't have multiple connection attempts
- */
-let queuedConnectionTimeout: ReturnType<typeof setTimeout> | null = null;
-
-/**
- * Number of failed attempts, so we can slow down on the retries over time
- */
-let connectionFailures: number = 0;
-
-/**
- * Utility function to unset any current connection timeout
- */
-const clearConnectionTimeout = () => {
-    if (queuedConnectionTimeout) {
-        logDebug("Cancelling queued connection timeout");
-        clearTimeout(queuedConnectionTimeout);
-        queuedConnectionTimeout = null;
-    }
-}
-
-/**
- * Used as entry point for both new connections and reconnects
- */
-const queueConnection = (useDelay: boolean = true) => {
-    if (queuedConnectionTimeout) return; // Already queued
-    if (!connection) {
-        logError("Attempt to queue the next connection when no connection has been configured.");
-        throw "Attempt to queue the next connection when no connection has been configured.";
-    }
-    let delay = 0;
-    // Try after 1s, 2s, 4s, 8s, etc up to max delay, if this isn't the first connection failure.
-    if (useDelay && connectionFailures) delay = Math.min(maxConnectionDelay, Math.pow(2, connectionFailures) * 1000);
-    queuedConnectionTimeout = setTimeout(connect, delay);
-    if (delay) {
-        logDebug(`Queueing connection for ${delay}ms`);
-        updateConnectionState(ConnectionState.queued);
-    }
-    updatePlayer(null, null);
-    for (const channelName in channels) {
-        const channel = channels[channelName];
-        if (channel) channel.channelDisconnected();
-    }
-    logDebug(`Connection attempt queued with a delay of ${delay}ms.`);
-}
-
-/**
- * Start a connection attempt on the currently configured connection
- * This should only be run through queueConnection
- */
-const connect = () => {
-    if (!connection) {
-        logError("Attempt to start a connection when it hasn't been configured yet.");
-        throw "Attempt to start a connection when it hasn't been configured yet."
-    }
-    logDebug("Starting connection.");
-    updateConnectionState(ConnectionState.connecting);
-    connection.connect();
-}
-
-/**
- * Create and start a new connection which the library will attempt to keep open.
- */
-export const start = (options: ConnectionOptions = {}): void => {
-    if (connection) {
-        logDebug("Attempt to start the connection when it's already been started.");
-        return;
+    /**
+     * Utility function to format debug lines and omit if disabled
+     */
+    logDebug = (message: string): void => {
+        if (this.debug) console.log("Mwi-Websocket DEBUG: " + message);
     }
 
-    if (options.faked)
-        connection = new ConnectionFaker(connectionBridge, options);
-    else
-        connection = new ConnectionWebSocket(connectionBridge, options)
-    queueConnection(false);
-}
-
-/**
- * Shut down and delete the connection completely. Will stop any further attempts to connect.
- */
-export const stop = () => {
-    if (!connection) {
-        logDebug("Attempt to stop a connection when there isn't one.");
-        return;
+    /**
+     * Utility function to format errors
+     */
+    logError = (message: string): void => {
+        console.error("Mwi-Websocket ERROR: " + message);
     }
-    logDebug("Stopping connection.");
-    clearConnectionTimeout();
-    updateConnectionState(ConnectionState.shutdown);
-    updatePlayer(null, null);
-    for (const channelName in channels) {
-        const channel = channels[channelName];
-        if (channel) channel.channelDisconnected()
-    }
-    connection.disconnect();
-    connection = null;
-}
 
-/**
- * Called by the connection. If the fault wasn't fatal, a reconnect is queued.
- */
-export const handleConnectionFailure = (errorMessage: string, fatal: boolean = false): void => {
-    clearConnectionTimeout(); // If the connection failed, it definitely isn't pending
-    connectionFailures++;
-    dispatchError(errorMessage);
-    if (!connection) return; // Connection has already stopped
-    // Start again unless the problem was fatal
-    if (fatal) {
-        logError("Fatal Connection Error - cancelling any further attempt to connect.");
-        stop();
-    } else {
-        queueConnection()
-    }
-}
+    constructor() {
+        this.connectionBridge = {
+            logDebug: this.logDebug,
+            logError: this.logError,
+            dispatchError: this.dispatchError,
+            handleConnectionSuccess: this.handleConnectionSuccess,
+            handleConnectionFailure: this.handleConnectionFailure,
+            receivedStringFromConnection: this.receivedStringFromConnection,
+            updateConnectionState: this.updateConnectionState,
+            updatePlayer: this.updatePlayer
+        };
+        this.logDebug("Loaded...");
+    };
 
-/**
- * Called by the connection. Also stops any queued connections and resets failed count.
- * Does not handle setting player-dbref/player-name since that can vary on connection.
- */
-export const handleConnectionSuccess = () => {
-    logDebug("Resetting failed count due to success.");
-    clearConnectionTimeout();
-    connectionFailures = 0;
+    init(options: ConnectionOptions) {
+        if (options.faker)
+            this.connection = new ConnectionFaker(this.connectionBridge, options);
+        else
+            this.connection = new ConnectionWebSocket(this.connectionBridge, options)
+        this.queueConnection(false);
+    };
 
-    let channelsToJoin: string[] = [];
-    for (const channelName in channels) {
-        const channel = channels[channelName];
-        if (channel && !channel.isChannelJoined()) channelsToJoin.push(channelName);
-    }
-    if (channelsToJoin.length > 0) sendSystemMessage('joinChannels', channelsToJoin);
+    //#region Connection Handling
 
-}
+    /**
+     * Our presently configured connection object. Only set if active.
+     */
+    connection: Connection | null = null;
 
-//#endregion Connection Handling
+    /**
+     * Timeout mostly used to ensure we don't have multiple connection attempts
+     */
+    queuedConnectionTimeout: ReturnType<typeof setTimeout> | null = null;
 
-//#region Connection State Handling
+    /**
+     * Number of failed attempts, so we can slow down on the retries over time
+     */
+    connectionFailures: number = 0;
 
-/**
- * Current connection status
- */
-let connectionState: ConnectionState = ConnectionState.disconnected;
-
-/**
- * Callbacks to be notified when the connection status gets changed
- */
-let connectionStateChangedCallbacks: ConnectionStateChangedCallback[] = [];
-
-/**
- * Registers a new callback that'll be informed of changes to the connection status.
- * The passed callback will immediately be called with the present status too.
- */
-export const onConnectionStateChanged = (callback: ConnectionStateChangedCallback): void => {
-    connectionStateChangedCallbacks.push(callback);
-    callback(connectionState);
-}
-
-/**
- * Called internally to update connection state
- */
-export const updateConnectionState = (newStatus: ConnectionState): void => {
-    if (connectionState === newStatus) return;
-    logDebug('Connection status changed to ' + newStatus + ' (from ' + connectionState + ')');
-    connectionState = newStatus;
-
-    //Callbacks
-    for (const callback of connectionStateChangedCallbacks) {
-        try {
-            callback(newStatus);
-        } catch (e) {
-
+    /**
+     * Utility function to unset any current connection timeout
+     */
+    clearConnectionTimeout = () => {
+        if (this.queuedConnectionTimeout) {
+            this.logDebug("Cancelling queued connection timeout");
+            clearTimeout(this.queuedConnectionTimeout);
+            this.queuedConnectionTimeout = null;
         }
     }
-};
 
-/**
- * Returns the present connection state.
- */
-export const getConnectionState = (): ConnectionState => {
-    return connectionState;
-}
-
-//#endregion Connection State Handling
-
-//#region Message and Channel Handling
-
-/**
- * A lookup list of registered channels
- */
-const channels: { [channelName: string]: Channel } = {};
-
-/**
- * Attempts to parse the given JSON
- */
-const tryToParseJson = (json: string | null): any => {
-    if (!json) return null;
-    try {
-        return JSON.parse(json);
-    } catch {
-        logError("Couldn't parse the following JSON: " + json);
+    /**
+     * Used as entry point for both new connections and reconnects
+     */
+    queueConnection = (useDelay: boolean = true) => {
+        if (this.queuedConnectionTimeout) return; // Already queued
+        if (!this.connection) {
+            this.logError("Attempt to queue the next connection when no connection has been configured.");
+            throw "Attempt to queue the next connection when no connection has been configured.";
+        }
+        let delay = 0;
+        // Try after 1s, 2s, 4s, 8s, etc up to max delay, if this isn't the first connection failure.
+        if (useDelay && this.connectionFailures) delay = Math.min(Core.maxConnectionDelay, Math.pow(2, this.connectionFailures) * 1000);
+        this.queuedConnectionTimeout = setTimeout(this.connect, delay);
+        if (delay) {
+            this.logDebug(`Queueing connection for ${delay}ms`);
+            this.updateConnectionState(ConnectionState.queued);
+        }
+        this.updatePlayer(null, null);
+        for (const channelName in this.channels) {
+            const channel = this.channels[channelName];
+            if (channel) channel.channelDisconnected();
+        }
+        this.logDebug(`Connection attempt queued with a delay of ${delay}ms.`);
     }
-}
 
-/**
- * Used by the present connection to pass back a raw string for processing
- */
-export const receivedStringFromConnection = (stringReceived: string): void => {
-    if (stringReceived.indexOf('MSG') === 0) {
-        let channel: string, message: string, data: any;
-        try {
-            let dataAsJson: string | null;
-            [, channel, message, dataAsJson] = stringReceived.match(msgRegExp) || [null, '', '', null];
-            data = tryToParseJson(dataAsJson);
-        } catch (e) {
-            logError("Failed to parse string as incoming channel message: " + stringReceived);
-            console.log(e);
+    /**
+     * Start a connection attempt on the currently configured connection
+     * This should only be run through queueConnection
+     */
+    connect = () => {
+        if (!this.connection) {
+            this.logError("Attempt to start a connection when it hasn't been configured yet.");
+            throw "Attempt to start a connection when it hasn't been configured yet."
+        }
+        this.logDebug("Starting connection.");
+        this.updateConnectionState(ConnectionState.connecting);
+        this.connection.connect();
+    }
+
+    /**
+     * Shutdown and delete the connection completely. Will stop any further attempts to connect.
+     */
+    shutdown = () => {
+        if (!this.connection) {
+            this.logDebug("Attempt to stop a connection when there isn't one.");
             return;
         }
-        if (message === '') {
-            logError("Incoming channel message had an empty message: " + stringReceived);
-            return;
+        this.logDebug("Stopping connection.");
+        this.clearConnectionTimeout();
+        this.updateConnectionState(ConnectionState.shutdown);
+        this.updatePlayer(null, null);
+        for (const channelName in this.channels) {
+            const channel = this.channels[channelName];
+            if (channel) channel.channelDisconnected()
         }
-        if (debug) console.log("[ << " + channel + "." + message + "] ", data);
-        receivedChannelMessage(channel, message, data);
-        return;
+        this.connection.disconnect();
+        this.connection = null;
     }
-    if (stringReceived.indexOf('SYS') === 0) {
-        let message: string, data: any;
-        try {
-            let dataAsJson: string | null;
-            [, message, dataAsJson] = stringReceived.match(sysRegExp) || [null, '', null];
-            data = tryToParseJson(dataAsJson);
-        } catch (e) {
-            logError("Failed to parse string as incoming system message: " + stringReceived);
-            return;
+
+    /**
+     * Called by the connection. If the fault wasn't fatal, a reconnect is queued.
+     */
+    handleConnectionFailure = (errorMessage: string, fatal: boolean = false): void => {
+        this.clearConnectionTimeout(); // If the connection failed, it definitely isn't pending
+        this.connectionFailures++;
+        this.dispatchError(errorMessage);
+        if (!this.connection) return; // Connection has already stopped
+        // Start again unless the problem was fatal
+        if (fatal) {
+            this.logError("Fatal Connection Error - cancelling any further attempt to connect.");
+            stop();
+        } else {
+            this.queueConnection()
         }
-        if (message === '') {
-            logError("Incoming system message had an empty message: " + stringReceived);
-            return;
+    }
+
+    /**
+     * Called by the connection. Also stops any queued connections and resets failed count.
+     * Does not handle setting player-dbref/player-name since that can vary on connection.
+     */
+    handleConnectionSuccess = () => {
+        this.logDebug("Resetting failed count due to success.");
+        this.clearConnectionTimeout();
+        this.connectionFailures = 0;
+
+        let channelsToJoin: string[] = [];
+        for (const channelName in this.channels) {
+            const channel = this.channels[channelName];
+            if (channel && !channel.isChannelJoined()) channelsToJoin.push(channelName);
         }
-        if (debug) console.log("[ << " + message + "] ", data);
-        receivedSystemMessage(message, data);
-        return;
-    }
-    logError("Don't know what to do with the string: " + stringReceived);
-};
+        if (channelsToJoin.length > 0) this.sendSystemMessage('joinChannels', channelsToJoin);
 
-export const sendChannelMessage = (channel: string, message: string, data: any): void => {
-    if (!connection) {
-        logDebug(`Attempt to send a channel message whilst not connected: ${channel}:${message}`);
-        return;
     }
-    if (debug) console.log("[ >> " + channel + "." + message + "] ", data);
-    let parsedData: string = connection.encodeDataForConnection(data);
-    let parsedMessage: string = ["MSG", channel, ',', message, ',', parsedData].join('');
-    connection.sendString(parsedMessage);
-}
 
-const sendSystemMessage = (message: string, data: any): void => {
-    if (!connection) {
-        logDebug(`Attempt to send a system message whilst not connected: ${message}`);
-        return;
+    //#endregion Connection Handling
+
+    //#region Connection State Handling
+
+    /**
+     * Current connection status
+     */
+    connectionState: ConnectionState = ConnectionState.disconnected;
+
+    /**
+     * Callbacks to be notified when the connection status gets changed
+     */
+    connectionStateChangedCallbacks: ConnectionStateChangedCallback[] = [];
+
+    /**
+     * Registers a new callback that'll be informed of changes to the connection status.
+     * The passed callback will immediately be called with the present status too.
+     */
+    onConnectionStateChanged = (callback: ConnectionStateChangedCallback): void => {
+        this.connectionStateChangedCallbacks.push(callback);
+        callback(this.connectionState);
     }
-    if (debug) console.log("[ >> " + message + "] ", data);
-    let parsedData: string = connection.encodeDataForConnection(data);
-    let parsedMessage: string = ["SYS", message, ',', parsedData].join('');
-    connection.sendString(parsedMessage);
-}
 
-const receivedSystemMessage = (message: string, data: any): void => {
-    switch (message) {
-        case 'joinedChannel':
-            // Let the channel know it's joined, so it can process buffered items
-            const channel = channels[data];
-            if (channel) channel.channelConnected();
-            else logError("Muck acknowledged joining a channel we weren't aware of! Channel: " + data);
-            break;
-        case 'notice':
-            for (const callback of connectionErrorCallbacks) {
-                try {
-                    callback(data);
-                } catch (e) {
-                }
+    /**
+     * Called internally to update connection state
+     */
+    updateConnectionState = (newStatus: ConnectionState): void => {
+        if (this.connectionState === newStatus) return;
+        this.logDebug('Connection status changed to ' + newStatus + ' (from ' + this.connectionState + ')');
+        this.connectionState = newStatus;
+
+        //Callbacks
+        for (const callback of this.connectionStateChangedCallbacks) {
+            try {
+                callback(newStatus);
+            } catch (e) {
+
             }
-            break;
-        case 'test':
-            logDebug("Mwi-Websocket Test message received. Data=" + data);
-            break;
-        case 'ping': //This is actually http only, websockets do it at a lower level
-            sendSystemMessage('pong', data);
-            break;
-        default:
-            logError("Unrecognized system message received: " + message);
+        }
+    };
+
+    /**
+     * Returns the present connection state.
+     */
+    getConnectionState = (): ConnectionState => {
+        return this.connectionState;
     }
-}
 
-const receivedChannelMessage = (channelName: string, message: string, data: any): void => {
-    const channel = channels[channelName];
-    if (channel) channel.receiveMessage(message, data);
-    else
-        logError("Received message on channel we're not aware of! Channel = " + channelName);
-}
+    //#endregion Connection State Handling
 
-/**
- * Returns a channel interface to talk to a channel, joining it if required.
- */
-export const channel = (channelName: string): ChannelInterface => {
-    if (channelName in channels) {
-        const channel = channels[channelName];
-        if (channel) return channel.interface;
-    }
-    logDebug('New Channel - ' + channelName);
-    let newChannel: Channel = new Channel(channelName);
-    channels[channelName] = newChannel;
-    //Only send join request if we have a connection, as the connection process will also handle joins
-    if (connectionState === ConnectionState.connected) sendSystemMessage('joinChannels', channelName);
-    return newChannel.interface;
-}
+    //#region Message and Channel Handling
 
-//#endregion Message and Channel Handling
+    /**
+     * A lookup list of registered channels
+     */
+    channels: { [channelName: string]: Channel } = {};
 
-//#region Player Handling
-
-/**
- * Present player's database reference or null
- */
-let playerDbref: number | null = null;
-
-/**
- * Present player's name or null
- */
-let playerName: string | null = null;
-
-/**
- * Callbacks to be notified when the player gets changed
- */
-let playerChangedCallbacks: PlayerChangedCallback[] = [];
-
-/**
- * Register a callback to be notified when the active player changes
- * Will be called with (playerDbref, playerName).
- */
-export const onPlayerChanged = (callback: PlayerChangedCallback): void => {
-    playerChangedCallbacks.push(callback);
-}
-
-/**
- * Called internally to update player.
- */
-export const updatePlayer = (newDbref: number | null, newName: string | null): void => {
-    if (playerDbref === newDbref && playerName === newName) return;
-    playerDbref = newDbref;
-    playerName = newName;
-    logDebug("Player updated: " + newName + '(' + newDbref + ')');
-    for (const callback of playerChangedCallbacks) {
+    /**
+     * Attempts to parse the given JSON
+     */
+    tryToParseJson = (json: string | null): any => {
+        if (!json) return null;
         try {
-            callback(newDbref, newName);
-        } catch (e) {
-
+            return JSON.parse(json);
+        } catch {
+            this.logError("Couldn't parse the following JSON: " + json);
         }
     }
-}
 
-/**
- * Name of the present player. Empty string if no player.
- */
-export const getPlayerName = (): string | null => {
-    return playerName;
-}
+    /**
+     * Used by the present connection to pass back a raw string for processing
+     */
+    receivedStringFromConnection = (stringReceived: string): void => {
+        if (stringReceived.indexOf('MSG') === 0) {
+            let channel: string, message: string, data: any;
+            try {
+                let dataAsJson: string | null;
+                [, channel, message, dataAsJson] = stringReceived.match(Core.msgRegExp) || [null, '', '', null];
+                data = this.tryToParseJson(dataAsJson);
+            } catch (e) {
+                this.logError("Failed to parse string as incoming channel message: " + stringReceived);
+                console.log(e);
+                return;
+            }
+            if (message === '') {
+                this.logError("Incoming channel message had an empty message: " + stringReceived);
+                return;
+            }
+            if (this.debug) console.log("[ << " + channel + "." + message + "] ", data);
+            this.receivedChannelMessage(channel, message, data);
+            return;
+        }
+        if (stringReceived.indexOf('SYS') === 0) {
+            let message: string, data: any;
+            try {
+                let dataAsJson: string | null;
+                [, message, dataAsJson] = stringReceived.match(Core.sysRegExp) || [null, '', null];
+                data = this.tryToParseJson(dataAsJson);
+            } catch (e) {
+                this.logError("Failed to parse string as incoming system message: " + stringReceived);
+                return;
+            }
+            if (message === '') {
+                this.logError("Incoming system message had an empty message: " + stringReceived);
+                return;
+            }
+            if (this.debug) console.log("[ << " + message + "] ", data);
+            this.receivedSystemMessage(message, data);
+            return;
+        }
+        this.logError("Don't know what to do with the string: " + stringReceived);
+    };
 
-/**
- * Dbref of player represented as a number. -1 if no player.
- */
-export const getPlayerDbref = (): number | null => {
-    return playerDbref;
-}
+    sendChannelMessage = (channel: string, message: string, data: any): void => {
+        if (!this.connection) {
+            this.logDebug(`Attempt to send a channel message whilst not connected: ${channel}:${message}`);
+            return;
+        }
+        if (this.debug) console.log("[ >> " + channel + "." + message + "] ", data);
+        let parsedData: string = this.connection.encodeDataForConnection(data);
+        let parsedMessage: string = ["MSG", channel, ',', message, ',', parsedData].join('');
+        this.connection.sendString(parsedMessage);
+    }
 
-/**
- * Utility function to return whether a player exists
- */
-export const isPlayerSet = (): boolean => {
-    return playerDbref !== null;
-}
+    sendSystemMessage = (message: string, data: any): void => {
+        if (!this.connection) {
+            this.logDebug(`Attempt to send a system message whilst not connected: ${message}`);
+            return;
+        }
+        if (this.debug) console.log("[ >> " + message + "] ", data);
+        let parsedData: string = this.connection.encodeDataForConnection(data);
+        let parsedMessage: string = ["SYS", message, ',', parsedData].join('');
+        this.connection.sendString(parsedMessage);
+    }
 
-//#endregion Player Handling
-
-
-//#region System Notification handling
-
-/**
- * Callbacks for when the system wants to send a notification
- */
-let systemNotificationCallbacks: SystemNotificationCallback[] = [];
-
-/**
- * Register a callback to be notified when there's a system notification
- */
-export const onSystemNotification = (callback: SystemNotificationCallback): void => {
-    systemNotificationCallbacks.push(callback);
-}
-
-//#endregion
-
-//#region Error handling
-
-/**
- * Callbacks to be notified when something goes wrong
- */
-let connectionErrorCallbacks: ConnectionErrorCallback[] = [];
-
-/**
- * Register a callback to be notified when there's an error
- */
-export const onError = (callback: ConnectionErrorCallback): void => {
-    connectionErrorCallbacks.push(callback);
-}
-
-/**
- * Called when there's an error we also want to send onto users of the library
- */
-const dispatchError = (error: string): void => {
-    logError("(dispatched) " + error);
-    for (const callback of connectionErrorCallbacks) {
-        try {
-            callback(error);
-        } catch (e) {
-            // Not doing anything if a provided callback failed
+    receivedSystemMessage = (message: string, data: any): void => {
+        switch (message) {
+            case 'joinedChannel':
+                // Let the channel know it's joined, so it can process buffered items
+                const channel = this.channels[data];
+                if (channel) channel.channelConnected();
+                else this.logError("Muck acknowledged joining a channel we weren't aware of! Channel: " + data);
+                break;
+            case 'notice':
+                for (const callback of this.connectionErrorCallbacks) {
+                    try {
+                        callback(data);
+                    } catch (e) {
+                    }
+                }
+                break;
+            case 'test':
+                this.logDebug("Mwi-Websocket Test message received. Data=" + data);
+                break;
+            case 'ping': //This is actually http only, websockets do it at a lower level
+                this.sendSystemMessage('pong', data);
+                break;
+            default:
+                this.logError("Unrecognized system message received: " + message);
         }
     }
+
+    receivedChannelMessage = (channelName: string, message: string, data: any): void => {
+        const channel = this.channels[channelName];
+        if (channel) channel.receiveMessage(message, data);
+        else
+            this.logError("Received message on channel we're not aware of! Channel = " + channelName);
+    }
+
+    /**
+     * Returns a channel interface to talk to a channel, joining it if required.
+     */
+    channel = (channelName: string): ChannelInterface => {
+        if (channelName in this.channels) {
+            const channel = this.channels[channelName];
+            if (channel) return channel.interface;
+        }
+        this.logDebug('New Channel - ' + channelName);
+        let newChannel: Channel = new Channel(channelName);
+        this.channels[channelName] = newChannel;
+        //Only send join request if we have a connection, as the connection process will also handle joins
+        if (this.connectionState === ConnectionState.connected) this.sendSystemMessage('joinChannels', channelName);
+        return newChannel.interface;
+    }
+
+    //#endregion Message and Channel Handling
+
+    //#region Player Handling
+
+    /**
+     * Present player's database reference or null
+     */
+    playerDbref: number | null = null;
+
+    /**
+     * Present player's name or null
+     */
+    playerName: string | null = null;
+
+    /**
+     * Callbacks to be notified when the player gets changed
+     */
+    playerChangedCallbacks: PlayerChangedCallback[] = [];
+
+    /**
+     * Register a callback to be notified when the active player changes
+     * Will be called with (playerDbref, playerName).
+     */
+    onPlayerChanged = (callback: PlayerChangedCallback): void => {
+        this.playerChangedCallbacks.push(callback);
+    }
+
+    /**
+     * Called internally to update player.
+     */
+    updatePlayer = (newDbref: number | null, newName: string | null): void => {
+        if (this.playerDbref === newDbref && this.playerName === newName) return;
+        this.playerDbref = newDbref;
+        this.playerName = newName;
+        this.logDebug("Player updated: " + newName + '(' + newDbref + ')');
+        for (const callback of this.playerChangedCallbacks) {
+            try {
+                callback(newDbref, newName);
+            } catch (e) {
+
+            }
+        }
+    }
+
+    /**
+     * Name of the present player. Empty string if no player.
+     */
+    getPlayerName = (): string | null => {
+        return this.playerName;
+    }
+
+    /**
+     * Dbref of player represented as a number. -1 if no player.
+     */
+    getPlayerDbref = (): number | null => {
+        return this.playerDbref;
+    }
+
+    /**
+     * Utility function to return whether a player exists
+     */
+    isPlayerSet = (): boolean => {
+        return this.playerDbref !== null;
+    }
+
+    //#endregion Player Handling
+
+    //#region System Notification handling
+
+    /**
+     * Callbacks for when the system wants to send a notification
+     */
+    systemNotificationCallbacks: SystemNotificationCallback[] = [];
+
+    /**
+     * Register a callback to be notified when there's a system notification
+     */
+    onSystemNotification = (callback: SystemNotificationCallback): void => {
+        this.systemNotificationCallbacks.push(callback);
+    }
+
+    //#endregion
+
+    //#region Error handling
+
+    /**
+     * Callbacks to be notified when something goes wrong
+     */
+    connectionErrorCallbacks: ConnectionErrorCallback[] = [];
+
+    /**
+     * Register a callback to be notified when there's an error
+     */
+    onError = (callback: ConnectionErrorCallback): void => {
+        this.connectionErrorCallbacks.push(callback);
+    }
+
+    /**
+     * Called when there's an error we also want to send onto users of the library
+     */
+    dispatchError = (error: string): void => {
+        this.logError("(dispatched) " + error);
+        for (const callback of this.connectionErrorCallbacks) {
+            try {
+                callback(error);
+            } catch (e) {
+                // Not doing anything if a provided callback failed
+            }
+        }
+    }
+    //#endregion Error handling
 }
-//#endregion Error handling
-
-/**
- * The bridge we'll pass to the connection so it can talk back to us
- */
-let connectionBridge: ConnectionCoreBridge = {
-    logDebug: logDebug,
-    logError: logError,
-    dispatchError: dispatchError,
-    handleConnectionSuccess: handleConnectionSuccess,
-    handleConnectionFailure: handleConnectionFailure,
-    receivedStringFromConnection: receivedStringFromConnection,
-    updateConnectionState: updateConnectionState,
-    updatePlayer: updatePlayer
-};
-
-logDebug("Loaded...");
