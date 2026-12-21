@@ -1,8 +1,7 @@
 The default export from the library will provide a reference. For the purposes of documentation, this is assumed to have been done by something like:
 
 ```
-import MwiWebsocketLibrary from 'muckwebinterface-websocket'
-window.mwiWebsocket = MwiWebsocketLibrary; 
+import mwiWebsocket from 'muckwebinterface-websocket'
 ```
 
 The underlying code will handle the actual connection, but it doesn't connect by default and needs to be launched with:
