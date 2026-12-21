@@ -424,14 +424,14 @@ export default class Core {
     }
 
     /**
-     * Name of the present player. Empty string if no player.
+     * Name of the present player or null if no player is set
      */
     getPlayerName = (): string | null => {
         return this.playerName;
     }
 
     /**
-     * Dbref of player represented as a number. -1 if no player.
+     * Dbref of player represented as a number or null if no player is set
      */
     getPlayerDbref = (): number | null => {
         return this.playerDbref;
