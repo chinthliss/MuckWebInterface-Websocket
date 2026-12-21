@@ -341,19 +341,16 @@ export default class Core {
                 else this.logError("Muck acknowledged joining a channel we weren't aware of! Channel: " + data);
                 break;
             case 'notice':
-                for (const callback of this.connectionErrorCallbacks) {
-                    try {
-                        callback(data);
-                    } catch (e) {
-                    }
-                }
+                this.dispatchSystemNotification(data)
                 break;
             case 'test':
                 this.logDebug("Mwi-Websocket Test message received. Data=" + data);
                 break;
+                /*
             case 'ping': //This is actually http only, websockets do it at a lower level
                 this.sendSystemMessage('pong', data);
                 break;
+                 */
             default:
                 this.logError("Unrecognized system message received: " + message);
         }
@@ -463,6 +460,16 @@ export default class Core {
         this.systemNotificationCallbacks.push(callback);
     }
 
+    dispatchSystemNotification = (notification: string): void => {
+        this.logDebug("System Notification: " + notification);
+        for (const callback of this.systemNotificationCallbacks) {
+            try {
+                callback(notification);
+            } catch (e) {
+                // Not doing anything if a provided callback failed
+            }
+        }
+    }
     //#endregion
 
     //#region Error handling
