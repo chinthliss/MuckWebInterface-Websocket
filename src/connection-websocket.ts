@@ -177,8 +177,18 @@ export default class ConnectionWebSocket extends Connection {
                 this.openWebsocket(websocketToken);
             })
             .catch((error: AxiosError) => {
-                // This is fatal if we actually managed to connect to the server and it refused us
-                const isFatal: boolean = error.response !== undefined && error.response.status === 403;
+                // Looks for reasons we'd consider this fatal
+                let isFatal: boolean = false;
+                if (error.response) { // If we got a response at all..
+                    if (error.response.status === 403) {
+                        isFatal = true;
+                        this.core.dispatchSystemNotification("Websocket stopping - Forbidden");
+                    }
+                    if (error.response.status === 426) {
+                        isFatal = true;
+                        this.core.dispatchSystemNotification("Websocket stopping - Upgrade Required (Try refreshing)");
+                    }
+                }
                 this.core.logError("Failed to get an authentication token from the webpage. Error was: " + error.message);
                 if (isFatal) this.core.logError("Furthermore, the webpage forbade us from retrying.");
                 this.cleanupAndReportConnectionFailure("Couldn't authenticate", isFatal);

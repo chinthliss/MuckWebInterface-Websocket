@@ -58,6 +58,7 @@ export default class Core {
             logDebug: this.logDebug,
             logError: this.logError,
             dispatchError: this.dispatchError,
+            dispatchSystemNotification: this.dispatchSystemNotification,
             handleConnectionSuccess: this.handleConnectionSuccess,
             handleConnectionFailure: this.handleConnectionFailure,
             receivedStringFromConnection: this.receivedStringFromConnection,

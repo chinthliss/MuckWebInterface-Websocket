@@ -13,6 +13,7 @@ export type ConnectionCoreBridge = {
     logDebug: (message: string) => void,
     logError: (message: string) => void,
     dispatchError: (error: string) => void,
+    dispatchSystemNotification: (notice: string) => void,
     handleConnectionSuccess: () => void,
     handleConnectionFailure: (errorMessage: string, fatal: boolean) => void,
     receivedStringFromConnection: (stringReceived: string) => void,
