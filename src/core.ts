@@ -104,6 +104,12 @@ export default class Core {
     }
 
     /**
+     * Get the amount of time (in milliseconds) to wait before reconnecting
+     */
+    nextReconnectDelay = (): number => {
+        return Math.pow(2, (this.connectionFailures - 1)) * 1000
+    }
+    /**
      * Used as entry point for both new connections and reconnects
      */
     queueConnection = (useDelay: boolean = true) => {
@@ -114,7 +120,7 @@ export default class Core {
         }
         let delay = 0;
         // Try after 1s, 2s, 4s, 8s, etc up to max delay, if this isn't the first connection failure.
-        if (useDelay && this.connectionFailures) delay = Math.min(Core.maxConnectionDelay, Math.pow(2, this.connectionFailures) * 1000);
+        if (useDelay && this.connectionFailures) delay = Math.min(Core.maxConnectionDelay, this.nextReconnectDelay());
         this.queuedConnectionTimeout = setTimeout(this.connect, delay);
         if (delay) {
             this.logDebug(`Queueing connection for ${delay}ms`);
