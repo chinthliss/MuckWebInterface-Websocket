@@ -123,15 +123,13 @@ export default class Core {
         if (useDelay && this.connectionFailures) delay = Math.min(Core.maxConnectionDelay, this.nextReconnectDelay());
         this.queuedConnectionTimeout = setTimeout(this.connect, delay);
         if (delay) {
-            this.logDebug(`Queueing connection for ${delay}ms`);
             this.updateConnectionState(ConnectionState.queued);
+            this.logDebug(`Queueing connection for ${delay}ms`);
+        }  else {
+            // Need to set it manually here for order, as the connection won't do it until it triggers
+            this.updateConnectionState(ConnectionState.connecting);
+            this.logDebug(`Connecting immediately`);
         }
-        this.updatePlayer(null, null);
-        for (const channelName in this.channels) {
-            const channel = this.channels[channelName];
-            if (channel) channel.channelDisconnected();
-        }
-        this.logDebug(`Connection attempt queued with a delay of ${delay}ms.`);
     }
 
     /**
@@ -175,14 +173,22 @@ export default class Core {
         this.clearConnectionTimeout(); // If the connection failed, it definitely isn't pending
         this.connectionFailures++;
         this.dispatchError(errorMessage);
+
         if (!this.connection) return; // Connection has already stopped
         // Start again unless the problem was fatal
         if (fatal) {
-            this.logError("Fatal Connection Error - cancelling any further attempt to connect.");
+            this.logError("Fatal connection error - cancelling any further attempt to connect.");
             stop();
         } else {
             this.queueConnection()
         }
+        // Ensure internal notifications come after the more important connection ones
+        this.updatePlayer(null, null);
+        for (const channelName in this.channels) {
+            const channel = this.channels[channelName];
+            if (channel) channel.channelDisconnected();
+        }
+
     }
 
     /**
