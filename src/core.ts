@@ -67,7 +67,7 @@ export default class Core {
         this.logDebug("Loaded...");
     };
 
-    init(options: ConnectionOptions = {}) {
+    init(options: ConnectionOptions) {
         if (options.faker)
             this.connection = new ConnectionFaker(this.connectionBridge, options);
         else
