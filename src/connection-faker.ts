@@ -1,5 +1,4 @@
-import {updateAndDispatchStatus, updateAndDispatchPlayer, receivedStringFromConnection} from "./core";
-import {ConnectionState} from "./defs";
+import {type ConnectionCoreBridge, type ConnectionOptions, ConnectionState} from "./defs";
 import Connection from "./connection";
 
 /**
@@ -7,13 +6,14 @@ import Connection from "./connection";
  */
 export default class ConnectionFaker extends Connection {
 
-    constructor(_options: object = {}) {
-        super();
+    constructor(coreBridge: ConnectionCoreBridge, options: ConnectionOptions = {}) {
+        super(coreBridge, options);
     }
 
     connect(): void {
-        updateAndDispatchStatus(ConnectionState.connected);
-        updateAndDispatchPlayer(1, 'TestPlayer');
+        this.core.updateConnectionState(ConnectionState.connected);
+        this.core.handleConnectionSuccess();
+        this.core.updatePlayer(1, 'TestPlayer');
     }
 
     disconnect(): void {
@@ -28,7 +28,7 @@ export default class ConnectionFaker extends Connection {
             data = data ? JSON.parse(data) : {};
             //Respond to join requests as if joined
             if (message === 'joinChannels') {
-                setTimeout(() => receivedStringFromConnection('SYSjoinedChannel,' + this.encodeDataForConnection(data)));
+                setTimeout(() => this.core.receivedStringFromConnection('SYSjoinedChannel,' + Connection.encodeDataForConnection(data)));
 
             }
         }
@@ -39,7 +39,7 @@ export default class ConnectionFaker extends Connection {
             data = data ? JSON.parse(data) : {};
             //Reflect anything that has 'reflect' as the message
             if (message === 'reflect') {
-                setTimeout(() => receivedStringFromConnection('MSG' + channel + ',reflected,' + this.encodeDataForConnection(data)));
+                setTimeout(() => this.core.receivedStringFromConnection('MSG' + channel + ',reflected,' + Connection.encodeDataForConnection(data)));
             }
         }
     }

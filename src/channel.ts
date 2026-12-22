@@ -1,6 +1,5 @@
-import {sendChannelMessage} from './core';
 import ChannelInterface from "./channel-interface";
-
+import type Core from "./core";
 import type {ChannelMessageCallback, ChannelMonitorCallback} from "./defs";
 
 export default class Channel {
@@ -13,12 +12,12 @@ export default class Channel {
     /**
      * Collection of callbacks, indexed by the message they respond to
      */
-    private messageCallbacks: { [message: string]: ChannelMessageCallback[] } = {};
+    messageCallbacks: { [message: string]: ChannelMessageCallback[] } = {};
 
     /**
      * Callbacks that will receive any message
      */
-    private monitorCallbacks: ChannelMonitorCallback[] = [];
+    monitorCallbacks: ChannelMonitorCallback[] = [];
 
     /**
      * The public interface that will be passed back to the calling page
@@ -28,17 +27,23 @@ export default class Channel {
     /**
      * Used so we can capture and buffer messages to a channel that are sent before the join command completes
      */
-    private joined: boolean = false;
+    joined: boolean = false;
 
     /**
      * Used to cache outgoing messages during joining or rejoining
      */
-    private joiningMessageBuffer: [message: string, data: any][] = [];
+    joiningMessageBuffer: [message: string, data: any][] = [];
+
+    /**
+     * Reference to core so we can send back to it
+     */
+    core: Core;
 
     /**
      * Creates a new channel with the given name
      */
-    constructor(channelName: string) {
+    constructor(core: Core, channelName: string) {
+        this.core = core;
         if (!channelName) throw "Attempt to create channel with an empty channelName.";
         this.name = channelName;
         this.interface = new ChannelInterface(this);
@@ -77,7 +82,7 @@ export default class Channel {
                 callback(message, data, true);
             });
         }
-        sendChannelMessage(this.name, message, data);
+        this.core.sendChannelMessage(this.name, message, data);
     }
 
 
@@ -104,6 +109,7 @@ export default class Channel {
         for (const bufferedMessage of this.joiningMessageBuffer) {
             this.sendMessage(bufferedMessage[0], bufferedMessage[1]);
         }
+        this.joiningMessageBuffer = [];
     }
 
     /**

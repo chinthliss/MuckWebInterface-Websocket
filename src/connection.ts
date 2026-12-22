@@ -1,10 +1,41 @@
+import type {ConnectionCoreBridge, ConnectionOptions} from "./defs";
+
 export default abstract class Connection {
 
-    encodeDataForConnection(data: any): string {
+    /**
+     * The interface this connection uses to send things back to the core process
+     */
+    core: ConnectionCoreBridge;
+
+    /**
+     * The options passed in to the constructor
+     */
+    connectionOptions: ConnectionOptions;
+
+    protected constructor(coreBridge: ConnectionCoreBridge, options: ConnectionOptions = {}) {
+        this.core = coreBridge;
+        this.connectionOptions = options;
+    }
+
+    /**
+     * Start up the connection
+     */
+    abstract connect(): void;
+
+    /**
+     * Stop the connection
+     */
+    abstract disconnect(): void;
+
+    /**
+     * Handle special characters the muck doesn't support.
+     * Static for testing purposes.
+     */
+    static encodeDataForConnection(data: any): string {
         if (typeof data === 'undefined') return '';
 
         let json: string = JSON.stringify(data);
-        // Attempt to try to replace certain unicode special characters with ANSI ones.
+        // Attempt to try to replace certain Unicode special characters with ANSI ones.
         // Note that we're already JSON so any replacements must take that into account
         json = json
             .replace(/[\u2018\u2019\u201A]/g, "'") // Single-quotes
@@ -17,16 +48,6 @@ export default abstract class Connection {
             .replace(/[\u02DC\u00A0]/g, " ")
         return json;
     }
-
-    /**
-     * Start up the connection
-     */
-    abstract connect(): void;
-
-    /**
-     * Stop the connection
-     */
-    abstract disconnect(): void;
 
     /**
      * Send a string over the connection

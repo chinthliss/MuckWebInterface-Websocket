@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Simple Test</title>
+</head>
+<body>
+<p>This page just loads the library to test it. It should be served from vite (npm run serve).</p>
+<p>Check the console for any further information / messages.</p>
+<div>
+  Connection Status: <span id="ConnectionStatus">Starting up..</span>
+</div>
+<div>
+  Player Dbref: <span id="PlayerDbref"></span>
+</div>
+<div>
+  Player Name: <span id="PlayerName"></span>
+</div>
+</body>
+
+</html>
+
+<script type="module">
+    import websocket from "../src/index.ts";
+    window.mwiWebsocket = websocket;
+
+    websocket.onConnectionStateChanged((newStatus) => {
+        document.getElementById('ConnectionStatus').textContent = newStatus;
+    });
+
+    websocket.onPlayerChanged((newPlayerDbref, newPlayerName) => {
+        document.getElementById('PlayerDbref').textContent = newPlayerDbref;
+        document.getElementById('PlayerName').textContent = newPlayerName;
+    });
+
+    websocket.init({
+        //websocketUrl: "wss://mwi.flexiblesurvival.com/mwi/ws",
+        //authenticationUrl: "http://localhost/auth/websocketToken",
+        faker: true
+    });
+
+</script>
