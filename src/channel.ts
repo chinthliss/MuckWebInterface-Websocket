@@ -109,6 +109,7 @@ export default class Channel {
         for (const bufferedMessage of this.joiningMessageBuffer) {
             this.sendMessage(bufferedMessage[0], bufferedMessage[1]);
         }
+        this.joiningMessageBuffer = [];
     }
 
     /**
