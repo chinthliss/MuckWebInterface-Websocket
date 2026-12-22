@@ -23,6 +23,7 @@
   },
   "scripts": {
     "dev": "vite build --watch",
+    "serve": "vite --host 127.0.0.1",
     "build": "vite build",
     "test": "vitest run",
     "test:watch": "vitest",
