@@ -16,6 +16,7 @@ describe('Error Hooks', () => {
     it("notifies registered error callbacks", () => {
         const callback = vi.fn();
         const error = "connection failed";
+        vi.spyOn(websocket, "logError").mockImplementation(() => {});
 
         websocket.onError(callback);
         websocket.dispatchError(error);
@@ -28,6 +29,7 @@ describe('Error Hooks', () => {
         const firstCallback = vi.fn();
         const secondCallback = vi.fn();
         const error = "connection failed";
+        vi.spyOn(websocket, "logError").mockImplementation(() => {});
 
         websocket.onError(firstCallback);
         websocket.onError(secondCallback);
@@ -45,6 +47,7 @@ describe('Error Hooks', () => {
         });
         const callback = vi.fn();
         const error = "connection failed";
+        vi.spyOn(websocket, "logError").mockImplementation(() => {});
 
         websocket.onError(throwingCallback);
         websocket.onError(callback);

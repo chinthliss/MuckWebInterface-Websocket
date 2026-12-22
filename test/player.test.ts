@@ -70,6 +70,7 @@ describe('Player Change Hooks', () => {
         websocket.init({faker: true});
         vi.runAllTimers();
         websocket.updatePlayer(1, 'test');
+        vi.spyOn(websocket, "logError").mockImplementation(() => {});
 
         const callback = vi.fn();
         websocket.onPlayerChanged(callback);

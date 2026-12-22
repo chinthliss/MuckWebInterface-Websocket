@@ -58,6 +58,7 @@ describe("Connection State Hooks", () => {
         vi.useFakeTimers();
         const states: ConnectionState[] = [];
         const errorCallback = vi.fn();
+        vi.spyOn(websocket, "logError").mockImplementation(() => {});
 
         websocket.onConnectionStateChanged((state) => states.push(state));
         websocket.onError(errorCallback);
