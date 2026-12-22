@@ -67,13 +67,23 @@ export default class Core {
         this.logDebug("Loaded...");
     };
 
-    init(options: ConnectionOptions) {
+    init(options: ConnectionOptions = {}) {
         if (options.faker)
             this.connection = new ConnectionFaker(this.connectionBridge, options);
         else
             this.connection = new ConnectionWebSocket(this.connectionBridge, options)
+        if (options.debug)
+            this.debug = true;
         this.queueConnection(false);
     };
+
+    /**
+     * Enables or disables printing debug information into the console
+     */
+    setDebug = (trueOrFalse: boolean): void => {
+        this.debug = trueOrFalse;
+        console.log("Console logging " + (trueOrFalse ? "Enabled" : "Disabled") + ".");
+    }
 
     //#region Connection Handling
 
@@ -125,7 +135,7 @@ export default class Core {
         if (delay) {
             this.updateConnectionState(ConnectionState.queued);
             this.logDebug(`Queueing connection for ${delay}ms`);
-        }  else {
+        } else {
             // Need to set it manually here for order, as the connection won't do it until it triggers
             this.updateConnectionState(ConnectionState.connecting);
             this.logDebug(`Connecting immediately`);
@@ -358,11 +368,11 @@ export default class Core {
             case 'test':
                 this.logDebug("Mwi-Websocket Test message received. Data=" + data);
                 break;
-                /*
-            case 'ping': //This is actually http only, websockets do it at a lower level
-                this.sendSystemMessage('pong', data);
-                break;
-                 */
+            /*
+        case 'ping': //This is actually http only, websockets do it at a lower level
+            this.sendSystemMessage('pong', data);
+            break;
+             */
             default:
                 this.logError("Unrecognized system message received: " + message);
         }

@@ -28,6 +28,7 @@ export default {
     getConnectionState: core.getConnectionState.bind(core),
     isPlayerSet: core.isPlayerSet.bind(core),
     channel: core.channel.bind(core),
+    setDebug: core.setDebug.bind(core)
 };
 
 export {
