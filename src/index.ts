@@ -1,5 +1,5 @@
 import Core from "./core";
-
+import type ChannelInterface from "./channel-interface";
 import {
     type ChannelMessageCallback,
     type ChannelMonitorCallback,
@@ -11,12 +11,25 @@ import {
     type SystemNotificationCallback
 } from "./defs";
 
-let core: Core = new Core();
+// Declare a named interface, so we can export it with a name
+export interface MWIWebsocket {
+    init(options: ConnectionOptions): void;
+    shutdown(): void;
+    onPlayerChanged(callback: PlayerChangedCallback): void;
+    onError(callback: ConnectionErrorCallback): void;
+    onSystemNotification(callback: SystemNotificationCallback): void;
+    onConnectionStateChanged(callback: ConnectionStateChangedCallback): void;
+    getPlayerDbref(): number | null;
+    getPlayerName(): string | null;
+    getConnectionState(): ConnectionState;
+    isPlayerSet(): boolean;
+    channel(channelName: string): ChannelInterface;
+    setDebug(enabled: boolean): void;
+}
 
-/**
- * The public interface for this library
- */
-export default {
+// Initialise a singleton version to be the default export
+let core: Core = new Core();
+const mwiWebsocket: MWIWebsocket = {
     init: core.init.bind(core),
     shutdown: core.shutdown.bind(core),
     onPlayerChanged: core.onPlayerChanged.bind(core),
@@ -29,20 +42,18 @@ export default {
     isPlayerSet: core.isPlayerSet.bind(core),
     channel: core.channel.bind(core),
     setDebug: core.setDebug.bind(core)
-};
-
-export {
-    ConnectionState
 }
 
-// Type handling
+export default mwiWebsocket;
 
-export type {
-    ConnectionErrorCallback,
-    SystemNotificationCallback,
-    ChannelMessageCallback,
-    ChannelMonitorCallback,
-    ConnectionStateChangedCallback,
-    PlayerChangedCallback,
-    ConnectionOptions
+// Other exports for TypeScript
+export {
+    type ConnectionErrorCallback,
+    type SystemNotificationCallback,
+    type ChannelMessageCallback,
+    type ChannelMonitorCallback,
+    type ConnectionStateChangedCallback,
+    type PlayerChangedCallback,
+    type ConnectionOptions,
+    ConnectionState
 };
